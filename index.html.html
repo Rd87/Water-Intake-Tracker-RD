@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Water Intake Tracker</title>
+  <style>
+    :root{
+      --bg1:#0ea5e9; --bg2:#6366f1;
+      --card:rgba(255,255,255,.92);
+      --text:#0f172a; --muted:#475569;
+      --border:#e2e8f0; --soft:#f8fafc;
+      --btn:#ffffff; --btnText:#0f172a;
+      --primary:#0ea5e9; --primaryText:#ffffff;
+      --good:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+      --shadow:0 20px 60px rgba(0,0,0,.25);
+      --radius:22px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+      min-height:100vh; display:grid; place-items:center; padding:16px;
+      background:linear-gradient(135deg,var(--bg1),var(--bg2));
+      color:var(--text);
+    }
+    .card{
+      width:min(760px,100%); background:var(--card); border-radius:28px;
+      padding:18px; box-shadow:var(--shadow);
+    }
+    h1{margin:0; font-size:26px; font-weight:850; letter-spacing:-.2px}
+    .sub{margin:6px 0 14px; color:var(--muted); font-weight:600}
+
+    .topGrid{
+      display:grid; grid-template-columns: 1.2fr .8fr; gap:14px;
+    }
+
+    .grid{
+      display:grid; grid-template-columns:repeat(3,1fr); gap:12px;
+    }
+    .metric{
+      background:var(--soft); border:1px solid var(--border);
+      border-radius:var(--radius); padding:12px;
+    }
+    .label{font-size:12px; color:#64748b; font-weight:800; margin-bottom:6px}
+    .value{font-size:18px; font-weight:900}
+
+    .progressWrap{margin-top:14px}
+    .bar{
+      height:14px; border-radius:999px; background:#e2e8f0; overflow:hidden;
+    }
+    .fill{
+      height:100%; width:0%;
+      background:linear-gradient(90deg,var(--good),var(--bg1));
+      border-radius:999px; transition:width .25s ease;
+    }
+    .pct{margin-top:6px; font-size:12px; color:#334155; font-weight:800}
+
+    .section{margin-top:18px}
+    .sectionTitle{
+      font-size:14px; font-weight:900; margin-bottom:8px;
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+    }
+    .row{display:flex; gap:10px; flex-wrap:wrap}
+    button{
+      border:1px solid #cbd5e1; background:var(--btn); color:var(--btnText);
+      padding:10px 14px; border-radius:16px; cursor:pointer;
+      font-weight:850; letter-spacing:.1px;
+    }
+    button.primary{
+      background:var(--primary); border:none; color:var(--primaryText);
+    }
+    button.ghost{
+      background:var(--soft); border:1px solid var(--border);
+    }
+    button:disabled{
+      opacity:.55; cursor:not-allowed;
+    }
+    .inline{
+      display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+    }
+    input[type="number"]{
+      width:130px; padding:10px 12px; border-radius:16px;
+      border:1px solid #cbd5e1; font-weight:850; outline:none;
+      background:#fff;
+    }
+    .help{color:var(--muted); font-weight:650; font-size:13px}
+    .toggle{
+      display:flex; align-items:center; gap:10px; margin-top:12px;
+      font-weight:850;
+    }
+
+    .toast{
+      margin-top:14px; padding:10px 12px; border-radius:16px;
+      background:#0f172a; color:#fff;
+      font-weight:850; display:none;
+    }
+    .toastRow{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      flex-wrap:wrap;
+    }
+    .toastActions{
+      display:flex; gap:8px; flex-wrap:wrap;
+    }
+    .toast button{
+      padding:8px 10px; border-radius:12px; border:1px solid rgba(255,255,255,.22);
+      background:rgba(255,255,255,.12); color:#fff;
+      font-weight:900;
+    }
+
+    .footer{
+      margin-top:16px; font-size:12px; color:var(--muted); text-align:center;
+      font-weight:650;
+    }
+
+    /* History */
+    .historyCard{
+      background:var(--soft);
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      padding:12px;
+    }
+    .streakBig{
+      font-size:28px; font-weight:950; letter-spacing:-.3px;
+    }
+    .streakMeta{
+      color:var(--muted); font-weight:750; font-size:13px;
+    }
+    .histList{
+      margin-top:10px; display:flex; flex-direction:column; gap:8px;
+      max-height:270px; overflow:auto; padding-right:2px;
+    }
+    .histRow{
+      display:grid; grid-template-columns: 90px 1fr 84px; gap:10px;
+      align-items:center;
+      background:#fff; border:1px solid var(--border);
+      border-radius:16px; padding:8px 10px;
+    }
+    .dateTag{
+      font-weight:900; font-size:12px; color:#334155;
+    }
+    .miniBar{
+      height:10px; border-radius:999px; background:#e2e8f0; overflow:hidden;
+    }
+    .miniFill{
+      height:100%; width:0%;
+      background:linear-gradient(90deg,var(--good),var(--bg1));
+      border-radius:999px;
+    }
+    .statusTag{
+      justify-self:end;
+      font-size:12px; font-weight:950;
+      padding:6px 10px; border-radius:999px;
+      border:1px solid var(--border);
+      background:#fff;
+    }
+    .met{ color:#065f46; border-color:#86efac; background:#ecfdf5; }
+    .miss{ color:#7c2d12; border-color:#fdba74; background:#fff7ed; }
+
+    .small{
+      font-size:12px; color:#334155; font-weight:750;
+      margin-top:8px; line-height:1.35;
+    }
+
+    @media (max-width:860px){
+      .topGrid{ grid-template-columns:1fr; }
+    }
+    @media (max-width:520px){
+      .grid{grid-template-columns:1fr; }
+      input[type="number"]{width:100%}
+      .histRow{ grid-template-columns: 78px 1fr 76px; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="card">
+    <h1>Water Intake Tracker</h1>
+    <div class="sub">Track today’s hydration, build streaks, and get reminders every 2 hours.</div>
+
+    <div class="topGrid">
+      <!-- Left: Tracker -->
+      <div>
+        <section class="grid" aria-label="metrics">
+          <div class="metric">
+            <div class="label">Today</div>
+            <div class="value"><span id="intake">0</span> ml</div>
+          </div>
+          <div class="metric">
+            <div class="label">Goal</div>
+            <div class="value"><span id="goal">2500</span> ml</div>
+          </div>
+          <div class="metric">
+            <div class="label">Remaining</div>
+            <div class="value"><span id="remaining">2500</span> ml</div>
+          </div>
+        </section>
+
+        <section class="progressWrap" aria-label="progress">
+          <div class="bar"><div class="fill" id="fill"></div></div>
+          <div class="pct"><span id="pct">0</span>%</div>
+        </section>
+
+        <section class="section" aria-label="quick add">
+          <div class="sectionTitle">Quick Add</div>
+          <div class="row">
+            <button data-add="250">+250</button>
+            <button data-add="500">+500</button>
+            <button data-add="750">+750</button>
+          </div>
+
+          <div class="inline" style="margin-top:10px;">
+            <input id="custom" type="number" min="1" value="250" />
+            <button class="primary" id="addCustom">Add Custom (ml)</button>
+          </div>
+        </section>
+
+        <section class="section" aria-label="settings">
+          <div class="sectionTitle">
+            <span>Settings</span>
+            <span class="help" id="nextInfo"></span>
+          </div>
+
+          <div class="inline">
+            <input id="goalInput" type="number" min="250" step="50" value="2500" />
+            <div class="help">Daily goal (ml)</div>
+          </div>
+
+          <label class="toggle">
+            <input id="reminders" type="checkbox" />
+            <span>Remind me every 2 hours</span>
+          </label>
+
+          <div class="row" style="margin-top:10px;">
+            <button class="ghost" id="reset">Reset Today</button>
+            <button class="ghost" id="enableNotifs">Enable Notifications</button>
+            <button class="ghost" id="snooze" disabled>Snooze 15 min</button>
+            <button class="ghost" id="testReminder">Test Reminder</button>
+          </div>
+
+          <div class="small">
+            Tip: For reliable reminders, keep this tab open. If your browser blocks notifications,
+            allow them in site settings. Reminders automatically stop when you hit your goal.
+          </div>
+        </section>
+
+        <div class="toast" id="toast">
+          <div class="toastRow">
+            <div id="toastMsg">Ready 💧</div>
+            <div class="toastActions" id="toastActions"></div>
+          </div>
+        </div>
+
+        <div class="footer">Single-file vibe-coded app 💧</div>
+      </div>
+
+      <!-- Right: Streak + History -->
+      <aside class="historyCard" aria-label="streak and history">
+        <div class="sectionTitle" style="margin:0;">
+          <span>Streak & History</span>
+        </div>
+        <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-top:8px;">
+          <div>
+            <div class="streakBig"><span id="streak">0</span> 🔥</div>
+            <div class="streakMeta">Consecutive goal-hit days</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="streakMeta">Today</div>
+            <div id="todayMet" class="statusTag miss">Not met</div>
+          </div>
+        </div>
+
+        <div class="small" style="margin-top:10px;">
+          Last 7 days (including today):
+        </div>
+
+        <div class="histList" id="histList"></div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    // ===========================
+    // Helpers
+    // ===========================
+    const STORAGE_KEY = "waterTracker.singlefile.v2";
+
+    function todayKey(d = new Date()){
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth()+1).padStart(2,"0");
+      const dd = String(d.getDate()).padStart(2,"0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+    function clamp(n,min,max){ return Math.min(max, Math.max(min,n)); }
+
+    function addDays(date, delta){
+      const d = new Date(date);
+      d.setDate(d.getDate() + delta);
+      return d;
+    }
+    function keysLastNDays(n){
+      const out = [];
+      const base = new Date();
+      for(let i=0;i<n;i++){
+        out.push(todayKey(addDays(base, -i)));
+      }
+      return out; // [today, yesterday, ...]
+    }
+    function fmtShort(yyyyMmDd){
+      // "MM/DD" for quick readability (local style-ish)
+      const [y,m,d] = yyyyMmDd.split("-");
+      return `${m}/${d}`;
+    }
+
+    // ===========================
+    // State
+    // ===========================
+    const state = {
+      dateKey: todayKey(),
+      goalMl: 2500,
+      intakeMl: 0,
+      remindersEnabled: false,
+      lastReminderAt: null,   // ms timestamp
+      snoozedUntil: null,     // ms timestamp
+      history: {}             // dateKey -> { intakeMl, goalMl, met }
+    };
+
+    // ===========================
+    // DOM
+    // ===========================
+    const el = {
+      intake: document.getElementById("intake"),
+      goal: document.getElementById("goal"),
+      remaining: document.getElementById("remaining"),
+      fill: document.getElementById("fill"),
+      pct: document.getElementById("pct"),
+      custom: document.getElementById("custom"),
+      addCustom: document.getElementById("addCustom"),
+      goalInput: document.getElementById("goalInput"),
+      reminders: document.getElementById("reminders"),
+      reset: document.getElementById("reset"),
+      enableNotifs: document.getElementById("enableNotifs"),
+      testReminder: document.getElementById("testReminder"),
+      snooze: document.getElementById("snooze"),
+      toast: document.getElementById("toast"),
+      toastMsg: document.getElementById("toastMsg"),
+      toastActions: document.getElementById("toastActions"),
+      streak: document.getElementById("streak"),
+      histList: document.getElementById("histList"),
+      todayMet: document.getElementById("todayMet"),
+      nextInfo: document.getElementById("nextInfo"),
+    };
+
+    // ===========================
+    // Toast
+    // ===========================
+    let toastTimer = null;
+
+    function showToast(msg, ms=1600, actions=[]) {
+      el.toastMsg.textContent = msg;
+      el.toastActions.innerHTML = "";
+
+      actions.forEach(a => {
+        const b = document.createElement("button");
+        b.textContent = a.label;
+        b.addEventListener("click", a.onClick);
+        el.toastActions.appendChild(b);
+      });
+
+      el.toast.style.display = "block";
+      clearTimeout(toastTimer);
+      if(ms > 0){
+        toastTimer = setTimeout(() => { el.toast.style.display = "none"; }, ms);
+      }
+    }
+
+    // ===========================
+    // Persistence
+    // ===========================
+    function save(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function load(){
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return;
+      try{
+        const saved = JSON.parse(raw);
+        if(!saved || typeof saved !== "object") return;
+
+        // Merge known properties safely
+        state.goalMl = Number(saved.goalMl) || 2500;
+        state.remindersEnabled = !!saved.remindersEnabled;
+        state.lastReminderAt = saved.lastReminderAt ?? null;
+        state.snoozedUntil = saved.snoozedUntil ?? null;
+        state.history = saved.history && typeof saved.history === "object" ? saved.history : {};
+
+        // Handle day rollover
+        const tKey = todayKey();
+        if(saved.dateKey === tKey){
+          state.dateKey = tKey;
+          state.intakeMl = Number(saved.intakeMl) || 0;
+        } else {
+          // finalize previous day before starting today
+          const prevKey = saved.dateKey || state.dateKey;
+          finalizeDay(prevKey, Number(saved.intakeMl) || 0, state.goalMl);
+
+          state.dateKey = tKey;
+          state.intakeMl = 0;
+          state.lastReminderAt = null;
+          state.snoozedUntil = null;
+        }
+      } catch(e){
+        // ignore corrupt storage
+      }
+    }
+
+    // Keep history entry updated for a given day
+    function setHistoryFor(dayKey, intake, goal){
+      const met = intake >= goal;
+      state.history[dayKey] = {
+        intakeMl: intake,
+        goalMl: goal,
+        met
+      };
+
+      // Keep history lean: retain last 30 days max
+      const keep = new Set(keysLastNDays(30));
+      for(const k of Object.keys(state.history)){
+        if(!keep.has(k)) delete state.history[k];
+      }
+    }
+
+    function finalizeDay(dayKey, intake, goal){
+      if(!dayKey) return;
+      setHistoryFor(dayKey, intake, goal);
+      save();
+    }
+
+    // ===========================
+    // Calculations
+    // ===========================
+    function getProgressPct(intake, goal){
+      return goal ? clamp(Math.round((intake / goal) * 100), 0, 100) : 0;
+    }
+
+    function computeStreak(){
+      // Streak counts consecutive days (including today) where met == true.
+      // Walk back from todayKey until a miss.
+      const keys = keysLastNDays(365); // up to 1 year (cheap)
+      let streak = 0;
+      for(const k of keys){
+        const rec = state.history[k];
+        if(rec && rec.met){
+          streak++;
+        } else {
+          // If no record exists for a day, treat as "not met" and stop.
+          break;
+        }
+      }
+      return streak;
+    }
+
+    function updateNextInfo(){
+      if(!state.remindersEnabled){
+        el.nextInfo.textContent = "";
+        return;
+      }
+
+      const now = Date.now();
+      const TWO_HOURS = 2 * 60 * 60 * 1000;
+
+      // Next reminder baseline
+      let next = state.lastReminderAt ? (state.lastReminderAt + TWO_HOURS) : (now + TWO_HOURS);
+
+      // If already overdue, next could be "as soon as snooze ends"
+      if(state.lastReminderAt && (now - state.lastReminderAt >= TWO_HOURS)){
+        next = now; // due now (subject to snooze)
+      }
+
+      // Apply snooze
+      if(state.snoozedUntil && state.snoozedUntil > now){
+        next = Math.max(next, state.snoozedUntil);
+        const mins = Math.ceil((state.snoozedUntil - now) / 60000);
+        el.nextInfo.textContent = `Snoozed (${mins}m)`;
+        return;
+      }
+
+      // Show time until next
+      const minsLeft = Math.max(1, Math.ceil((next - now) / 60000));
+      el.nextInfo.textContent = `Next in ~${minsLeft}m`;
+    }
+
+    // ===========================
+    // UI Render
+    // ===========================
+    function render(){
+      // Ensure today's history is always current
+      setHistoryFor(state.dateKey, state.intakeMl, state.goalMl);
+
+      const remaining = Math.max(state.goalMl - state.intakeMl, 0);
+      const pct = getProgressPct(state.intakeMl, state.goalMl);
+
+      el.intake.textContent = state.intakeMl;
+      el.goal.textContent = state.goalMl;
+      el.remaining.textContent = remaining;
+      el.pct.textContent = pct;
+      el.fill.style.width = pct + "%";
+
+      el.goalInput.value = state.goalMl;
+      el.reminders.checked = state.remindersEnabled;
+
+      // Snooze button enabled only if reminders are ON
+      el.snooze.disabled = !state.remindersEnabled;
+
+      // Today met tag
+      const todayRec = state.history[state.dateKey];
+      const met = !!(todayRec && todayRec.met);
+      el.todayMet.textContent = met ? "Met 🎯" : "Not met";
+      el.todayMet.className = "statusTag " + (met ? "met" : "miss");
+
+      // Streak
+      el.streak.textContent = computeStreak();
+
+      // History list (last 7 days)
+      const last7 = keysLastNDays(7);
+      el.histList.innerHTML = "";
+      last7.forEach(k => {
+        const rec = state.history[k] || { intakeMl: 0, goalMl: state.goalMl, met:false };
+        const p = getProgressPct(rec.intakeMl, rec.goalMl);
+
+        const row = document.createElement("div");
+        row.className = "histRow";
+
+        const date = document.createElement("div");
+        date.className = "dateTag";
+        date.textContent = (k === state.dateKey) ? `Today (${fmtShort(k)})` : fmtShort(k);
+
+        const bar = document.createElement("div");
+        bar.className = "miniBar";
+        const fill = document.createElement("div");
+        fill.className = "miniFill";
+        fill.style.width = p + "%";
+        bar.appendChild(fill);
+
+        const status = document.createElement("div");
+        status.className = "statusTag " + (rec.met ? "met" : "miss");
+        status.textContent = rec.met ? "Met" : "Miss";
+
+        row.appendChild(date);
+        row.appendChild(bar);
+        row.appendChild(status);
+
+        el.histList.appendChild(row);
+      });
+
+      updateNextInfo();
+    }
+
+    // ===========================
+    // Actions
+    // ===========================
+    function addWater(ml){
+      ml = Number(ml);
+      if(!ml || ml <= 0) return;
+      state.intakeMl += ml;
+
+      // Update history for today
+      setHistoryFor(state.dateKey, state.intakeMl, state.goalMl);
+
+      // Auto-stop reminders once goal reached
+      if(state.intakeMl >= state.goalMl && state.remindersEnabled){
+        state.remindersEnabled = false;
+        stopReminderLoop();
+        showToast("Goal reached 🎯 Reminders stopped ✅", 2200);
+      } else {
+        showToast(`Added ${ml} ml 💧`);
+      }
+
+      save();
+      render();
+    }
+
+    function resetToday(){
+      state.intakeMl = 0;
+      state.lastReminderAt = null;
+      state.snoozedUntil = null;
+      setHistoryFor(state.dateKey, state.intakeMl, state.goalMl);
+      save();
+      render();
+      showToast("Reset for today ✅");
+    }
+
+    function snooze15(){
+      if(!state.remindersEnabled) return;
+      const now = Date.now();
+      const add = 15 * 60 * 1000;
+      const base = (state.snoozedUntil && state.snoozedUntil > now) ? state.snoozedUntil : now;
+      state.snoozedUntil = base + add;
+      save();
+      render();
+
+      const mins = Math.ceil((state.snoozedUntil - now)/60000);
+      showToast(`Snoozed for ${mins} min 😴`, 1800);
+    }
+
+    // ===========================
+    // Notifications / Reminders
+    // ===========================
+    async function requestNotifications(){
+      if(!("Notification" in window)){
+        showToast("Notifications not supported in this browser.", 2200);
+        return false;
+      }
+      if(Notification.permission === "granted") return true;
+      const perm = await Notification.requestPermission();
+      return perm === "granted";
+    }
+
+    function fireReminder(){
+      const msg = "Time to drink water 💧";
+      if(("Notification" in window) && Notification.permission === "granted"){
+        try { new Notification("Hydration Reminder", { body: msg }); } catch(e){}
+      }
+
+      // Toast with snooze action
+      showToast(msg, 0, [
+        { label: "Snooze 15m", onClick: () => { snooze15(); el.toast.style.display="none"; } }
+      ]);
+    }
+
+    let reminderTimer = null;
+
+    function startReminderLoop(){
+      stopReminderLoop();
+      if(!state.remindersEnabled) return;
+
+      // baseline
+      if(!state.lastReminderAt) state.lastReminderAt = Date.now();
+
+      reminderTimer = setInterval(()=>{
+        // 1) Daily rollover safety
+        if(state.dateKey !== todayKey()){
+          rolloverToNewDay();
+          return;
+        }
+
+        // 2) Auto-stop if goal reached
+        if(state.intakeMl >= state.goalMl){
+          state.remindersEnabled = false;
+          stopReminderLoop();
+          save();
+          render();
+          return;
+        }
+
+        const now = Date.now();
+
+        // 3) Snooze check
+        if(state.snoozedUntil && state.snoozedUntil > now){
+          updateNextInfo();
+          return;
+        }
+
+        const TWO_HOURS = 2 * 60 * 60 * 1000;
+
+        // 4) Fire if 2h passed
+        if(state.lastReminderAt && (now - state.lastReminderAt >= TWO_HOURS)){
+          fireReminder();
+          state.lastReminderAt = now;
+          save();
+          render();
+        } else {
+          updateNextInfo();
+        }
+      }, 30 * 1000);
+    }
+
+    function stopReminderLoop(){
+      if(reminderTimer){
+        clearInterval(reminderTimer);
+        reminderTimer = null;
+      }
+    }
+
+    function rolloverToNewDay(){
+      const oldKey = state.dateKey;
+      // finalize old day snapshot
+      finalizeDay(oldKey, state.intakeMl, state.goalMl);
+
+      // start new day
+      state.dateKey = todayKey();
+      state.intakeMl = 0;
+      state.lastReminderAt = null;
+      state.snoozedUntil = null;
+
+      // Ensure today's record exists
+      setHistoryFor(state.dateKey, 0, state.goalMl);
+
+      save();
+      render();
+      showToast("New day — reset ✅", 1400);
+    }
+
+    // Daily check once a minute (auto reset)
+    setInterval(()=>{
+      const tKey = todayKey();
+      if(state.dateKey !== tKey){
+        rolloverToNewDay();
+      }
+    }, 60 * 1000);
+
+    // ===========================
+    // Wiring
+    // ===========================
+    document.querySelectorAll("button[data-add]").forEach(btn=>{
+      btn.addEventListener("click", ()=> addWater(btn.dataset.add));
+    });
+
+    el.addCustom.addEventListener("click", ()=> addWater(el.custom.value));
+
+    el.goalInput.addEventListener("change", ()=>{
+      const v = Number(el.goalInput.value);
+      state.goalMl = (v && v > 0) ? v : 2500;
+
+      // Update today's history with new goal
+      setHistoryFor(state.dateKey, state.intakeMl, state.goalMl);
+
+      // If goal is already met after changing goal, stop reminders
+      if(state.intakeMl >= state.goalMl && state.remindersEnabled){
+        state.remindersEnabled = false;
+        stopReminderLoop();
+        showToast("Goal met after update 🎯 Reminders stopped ✅", 2200);
+      } else {
+        showToast("Goal updated 🎯");
+      }
+
+      save();
+      render();
+    });
+
+    el.reset.addEventListener("click", resetToday);
+
+    el.snooze.addEventListener("click", snooze15);
+
+    el.enableNotifs.addEventListener("click", async ()=>{
+      const ok = await requestNotifications();
+      showToast(ok ? "Notifications enabled ✅" : "Notifications not enabled ❌", 2000);
+    });
+
+    el.testReminder.addEventListener("click", async ()=>{
+      const ok = await requestNotifications();
+      if(ok) fireReminder();
+      else showToast("Allow notifications first (browser settings).", 2200);
+    });
+
+    el.reminders.addEventListener("change", async ()=>{
+      state.remindersEnabled = el.reminders.checked;
+
+      if(state.remindersEnabled){
+        // If already met goal, don't enable reminders
+        if(state.intakeMl >= state.goalMl){
+          state.remindersEnabled = false;
+          el.reminders.checked = false;
+          save();
+          render();
+          showToast("Goal already reached 🎯 Reminders not needed ✅", 2200);
+          return;
+        }
+
+        const ok = await requestNotifications();
+        if(!ok){
+          state.remindersEnabled = false;
+          el.reminders.checked = false;
+          save();
+          render();
+          showToast("Notifications blocked. Enable them to use reminders.", 2600);
+          return;
+        }
+
+        state.lastReminderAt = Date.now(); // baseline from now
+        state.snoozedUntil = null;
+        save();
+        render();
+        startReminderLoop();
+        showToast("2-hour reminders ON ⏰", 1600);
+      } else {
+        state.snoozedUntil = null;
+        save();
+        stopReminderLoop();
+        render();
+        showToast("Reminders OFF");
+      }
+    });
+
+    // ===========================
+    // Init
+    // ===========================
+    load();
+
+    // Ensure today's record exists (for streak/history)
+    setHistoryFor(state.dateKey, state.intakeMl, state.goalMl);
+    save();
+    render();
+
+    if(state.remindersEnabled){
+      startReminderLoop();
+    }
+  </script>
+</body>
+</html>
